@@ -2,7 +2,6 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { CTABlock, Mono, PageHero, Section, SectionHeader, StatusPill } from "@/components/loki/primitives";
 import { Float, PixelScene, Seam } from "@/components/loki/pixel";
 import { REPO_BLOB, REPO_TREE } from "@/lib/links";
-import { WORKSPACE_URL } from "@/lib/workspace";
 
 const TITLE = "Docs: the LokiAI v1.2 documentation map | LokiAI";
 const DESC =
@@ -239,7 +238,7 @@ function Docs() {
               The desktop UI is a renderer only. It holds presentation data and browser-local session behaviour. It
               does not prove working sign-in, hardware access, monitoring, incidents, agent delivery, builds,
               deployments or updates. To preview it, run <Mono>npm install</Mono> and <Mono>npm run dev</Mono> in the{" "}
-              <Mono>LokiAI Desktop UI</Mono> folder. The first certified hardware target is the ESP32-S3 N1R8, and the
+              <Mono>LokiAI Desktop UI</Mono> folder. The first reference hardware target is ESP32-S3, and the
               exact board still has to be confirmed before any flash layout is written.
             </p>
           </div>
@@ -329,10 +328,10 @@ function Docs() {
 
         <p className="mt-10">
           <a
-            href={WORKSPACE_URL}
+            href="https://github.com/THE-SHRIKS/LokiAI-v1.1"
             className="inline-flex min-h-[48px] items-center border border-foreground px-6 font-mono text-xs uppercase tracking-[0.2em] text-foreground transition-colors hover:bg-foreground hover:text-primary-foreground"
           >
-            Open the workspace
+            View the v1.1 source
           </a>
         </p>
       </Section>

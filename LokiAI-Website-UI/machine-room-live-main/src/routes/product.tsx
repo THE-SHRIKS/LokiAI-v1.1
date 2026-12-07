@@ -3,9 +3,9 @@ import { CTABlock, PageHero, Section, SectionHeader, StatusPill } from "@/compon
 import { Float, PixelScene, Seam } from "@/components/loki/pixel";
 import { REPO_BLOB } from "@/lib/links";
 
-const TITLE = "LokiAI v1.2 product: what it does, who it is for, what it is not";
+const TITLE = "LokiAI Product | Firmware workflows and device approvals";
 const DESC =
-  "LokiAI v1.2 is a desktop control center and local runtime that lets coding agents work with micro-devices under your approval. See who it is for, the loop it runs, the eight desktop areas and the honest status.";
+  "See the LokiAI v1.2 desktop and local runtime design for firmware jobs, device approvals and activity records. The project is in development.";
 const PAGE_URL = "https://lokiai.theshriks.space/product";
 
 export const Route = createFileRoute("/product")({
@@ -163,7 +163,7 @@ function ProductPage() {
               label="Pixel illustration of an ESP32-S3 development board with a USB cable, header pins and blinking LEDs"
             />
             <p className="mt-4 font-mono text-[11px] uppercase leading-relaxed tracking-[0.14em] text-muted-foreground">
-              First certified target: the ESP32-S3 N1R8 board.
+              First reference target: ESP32-S3. Physical certification is pending.
             </p>
           </div>
         </div>

@@ -3,9 +3,9 @@ import { CTABlock, Mono, PageHero, Section, SectionHeader, StatusPill } from "@/
 import { Float, PixelScene, Seam } from "@/components/loki/pixel";
 import { REPO_BLOB } from "@/lib/links";
 
-const TITLE = "LokiAI v1.2 hardware: connectors, the ESP32-S3 reference path, honest support levels";
+const TITLE = "LokiAI hardware | ESP32-S3 connectors and certification";
 const DESC =
-  "LokiAI v1.2 reaches devices through a device-neutral connector contract. The first certified target is the ESP32-S3 N1R8. This page explains what certified requires and what is not claimed.";
+  "Read the device-neutral connector contract, ESP32-S3 reference target, and physical validation required for hardware certification in LokiAI v1.2.";
 const PAGE_URL = "https://lokiai.theshriks.space/hardware";
 
 export const Route = createFileRoute("/hardware")({
@@ -81,11 +81,11 @@ function HardwarePage() {
     <>
       <PageHero
         eyebrow="Hardware · v1.2"
-        title="One certified board, a contract for the rest"
+        title="One reference board, a contract for device families"
         lede="Shared LokiAI code never knows what a chip is. Each device family lives in its own connector. The first connector targets the ESP32-S3 N1R8 board."
         meta={["ESP32-S3 N1R8 first", "Device-neutral contract", "Not yet certified"]}
         scene="connectors"
-        sceneLabel="Pixel illustration: a device-neutral contract bar above six chip slots, one certified and five planned"
+        sceneLabel="Pixel illustration: a device-neutral contract bar above six chip slots, one reference target and five planned"
         note={<>(01) Only one slot<br />is the target.</>}
       />
 
