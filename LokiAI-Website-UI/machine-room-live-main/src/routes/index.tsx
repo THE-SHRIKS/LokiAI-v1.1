@@ -78,7 +78,8 @@ function Home() {
       {/* HERO. The film stays; the picture beside the text is new. */}
       <section className="relative flex min-h-[100svh] flex-col justify-center overflow-hidden">
         <video autoPlay loop muted playsInline className="absolute inset-0 z-0 h-full w-full object-cover opacity-60">
-          <source src="/timeline.mov" />
+          <source src="/timeline.mp4" type="video/mp4" />
+          <source src="/timeline.mov" type="video/quicktime" />
         </video>
         <div className="absolute inset-0 z-[1] bg-black/40" aria-hidden="true" />
         <Float className="left-[3%] top-[22%] z-10">(01) v1.2 is the<br />current line.</Float>
