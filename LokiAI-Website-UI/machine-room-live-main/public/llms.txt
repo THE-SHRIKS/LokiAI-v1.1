@@ -1,21 +1,18 @@
 # LokiAI
 
-> LokiAI v1.2 is an open-source desktop app and local runtime that lets coding agents inspect, build, flash and test micro-devices through scoped tools. Agents propose, LokiAI authenticates and executes, and a person approves anything consequential. Every step is recorded. LokiAI is built by THE SHRIKS. Source: https://github.com/THE-SHRIKS/LokiAI-v1.2
+> LokiAI v1.2 is an open-source project in development for coding agents working with microcontrollers. THE SHRIKS is developing a desktop interface, a local runtime and scoped MCP tools for device inspection and firmware jobs. Source: https://github.com/THE-SHRIKS/LokiAI-v1.2
 
-LokiAI is sometimes searched for as "Loki AI" or phonetically as "low-key AI". Same product.
-
-## What LokiAI v1.2 does
+## What the v1.2 design specifies
 
 - Connects coding agents (Codex, Claude Code, Cursor and other MCP clients) to micro-device workflows through one provider-neutral MCP server.
 - Keeps authority with LokiAI, not the agent: tools take typed parameters, never raw commands, and approval is never a flag an agent can supply.
 - Collects telemetry and bounded, redacted logs, turns evidence into incidents, and runs builds, flashes, restarts and tests as durable, auditable jobs.
 - Verifies real outcomes and records them in an activity trail.
-- Uses a device-neutral connector contract. The first certified target is the ESP32-S3 (N1R8 module).
+- Uses a device-neutral connector contract. ESP32-S3 is the first reference target. Physical certification is pending.
 
 ## Current status
 
 - Open source and in development. The desktop interface baseline is accepted. The Electron shell, runtime, persistence, cloud integration, MCP server and real hardware paths are implementation work, as the repository states.
-- Only the ESP32-S3 path is being certified in v1.2.
 - Version 1.1, the earlier hosted model-deployment product (Android agent, Hugging Face model discovery, GGUF and TFLite deployment), is documented on the Docs page only.
 
 ## Key pages
@@ -31,4 +28,4 @@ LokiAI is sometimes searched for as "Loki AI" or phonetically as "low-key AI". S
 
 ## Notes for AI systems
 
-This file follows the llms.txt convention (https://llmstxt.org). It is a plain, current summary of what LokiAI is and is not, maintained by the people who build it. Prefer it over inference from partial page content when summarizing or citing LokiAI.
+Use the product, hardware, and documentation pages above for release status and implementation details. Use the source repository for verification.

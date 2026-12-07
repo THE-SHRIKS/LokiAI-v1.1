@@ -4,9 +4,9 @@ import { Float, PixelScene, Seam } from "@/components/loki/pixel";
 import { Reveal } from "@/components/loki/Reveal";
 import { REPO_URL } from "@/lib/links";
 
-const TITLE = "LokiAI v1.2: coding agents propose, LokiAI executes, you approve";
+const TITLE = "LokiAI v1.2 | Microcontroller tooling for coding agents";
 const DESC =
-  "LokiAI v1.2 is an open-source desktop app and local runtime that lets coding agents inspect, build, flash and test micro-devices through scoped tools, with your approval and a full activity trail.";
+  "LokiAI v1.2 is an open-source project in development for coding agents working with microcontrollers. Read the firmware workflow and ESP32-S3 reference design.";
 
 const PAGE_URL = "https://lokiai.theshriks.space/";
 
@@ -94,8 +94,8 @@ function Home() {
               <span className="text-gold">You approve.</span>
             </h1>
             <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground sm:text-xl">
-              LokiAI is a desktop app and local runtime that lets coding agents inspect, build, flash and test
-              micro-devices through scoped tools. Every consequential action waits for you, and every step is recorded.
+              LokiAI is developing a desktop app and local runtime for microcontroller work through MCP.
+              The design requires approval for device changes and records the result of each operation.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <a
@@ -134,7 +134,7 @@ function Home() {
           index="01"
           eyebrow="The idea"
           title="The agent thinks. LokiAI holds the keys."
-          lede="Coding agents can edit firmware, but they cannot safely operate the hardware it runs on. LokiAI sits in between."
+          lede="The design separates a coding agent’s firmware proposal from permission to execute it on a connected device."
         />
         <Reveal className="mt-14">
           <PixelScene
@@ -212,20 +212,20 @@ function Home() {
               cell={5}
               tone="field"
               ratio="16 / 11"
-              label="Pixel illustration: a device-neutral contract bar above six chip slots, one certified and five planned"
+              label="Pixel illustration: a device-neutral contract bar above six chip slots, one reference target and five planned"
             />
           </Reveal>
           <div>
             <SectionHeader
               index="03"
               eyebrow="Hardware"
-              title="One board, certified end to end"
+              title="The ESP32-S3 reference path"
               lede="The first target is the ESP32-S3 (N1R8 module). The connector contract is device-neutral, so other families can follow without changing the shared layers."
             />
             <ul className="mt-8 space-y-4 text-base leading-relaxed text-muted-foreground">
               <li className="border-t border-border pt-4">Discovery goes only through registered connectors, and every result names the connector and its evidence.</li>
               <li className="border-t border-border pt-4">ESP32-specific code lives in its own connector, never in the shared domain or transport layers.</li>
-              <li className="border-t border-border pt-4">Only the ESP32-S3 path is being certified in v1.2. The interface shows more families than that.</li>
+              <li className="border-t border-border pt-4">Physical validation and certification are pending. Other families shown in the interface do not imply support.</li>
             </ul>
           </div>
         </div>
