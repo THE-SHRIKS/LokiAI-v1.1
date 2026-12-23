@@ -7,8 +7,10 @@ import {
   MemoryStick,
   Plus,
   RefreshCw,
+  Search,
   Smartphone,
   Trash2,
+  X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getDevices, deleteDevice, getToken, type Device } from "@/lib/lokiai-api";
@@ -32,6 +34,7 @@ function DevicesPage() {
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  const [query, setQuery] = useState("");
 
   useEffect(() => {
     if (!getToken()) navigate({ to: "/login" });
@@ -55,6 +58,11 @@ function DevicesPage() {
     const t = setInterval(load, REFRESH_MS);
     return () => clearInterval(t);
   }, [load]);
+
+  const normalizedQuery = query.trim().toLowerCase();
+  const filteredDevices = devices?.filter((device) =>
+    device.phone_model.toLowerCase().includes(normalizedQuery),
+  );
 
   return (
     <div className="flex h-screen flex-col bg-background text-foreground">
@@ -86,6 +94,30 @@ function DevicesPage() {
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
+        <div className="relative mb-4 max-w-sm">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search devices by name"
+            aria-label="Search devices by name"
+            autoComplete="off"
+            className="h-9 w-full rounded border border-border bg-panel pl-8 pr-8 text-sm text-foreground placeholder:text-muted-foreground/60 focus:border-olive focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              aria-label="Clear device search"
+              title="Clear search"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+
         {error && (
           <div className="mb-3 rounded border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs">
             {error}
@@ -108,9 +140,24 @@ function DevicesPage() {
               <Plus className="h-3 w-3" /> Add Device
             </button>
           </div>
+        ) : devices && filteredDevices?.length === 0 ? (
+          <div className="mx-auto mt-16 max-w-sm rounded-md border border-border bg-panel p-6 text-center">
+            <Search className="mx-auto mb-3 h-6 w-6 text-olive-bright" />
+            <div className="mb-1 text-sm text-foreground">No devices match your search.</div>
+            <div className="mb-4 text-xs text-muted-foreground">
+              Try a different name or clear the search to see all devices.
+            </div>
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              className="inline-flex items-center gap-1 rounded border border-border px-3 py-1.5 text-xs text-muted-foreground hover:border-olive hover:text-foreground"
+            >
+              <X className="h-3 w-3" /> Clear search
+            </button>
+          </div>
         ) : (
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {devices?.map((d) => <DeviceCard key={d.id} device={d} onDelete={load} />)}
+            {filteredDevices?.map((d) => <DeviceCard key={d.id} device={d} onDelete={load} />)}
           </div>
         )}
       </div>
