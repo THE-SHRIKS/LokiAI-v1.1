@@ -26,16 +26,19 @@ Local development retains `https://lokiai-uznh.onrender.com` as the compatibilit
 
 Production and local-development builds retain the production URL as a compatibility fallback, but production deployments must still set the variable explicitly. Preview builds (`VERCEL_ENV=preview`) and staging builds (`SYLVIE_ENVIRONMENT=staging`) fail when it is missing, preventing a staging dashboard from silently falling back to production.
 
-Changing `VITE_LOKIAI_API_URL` requires a new build and deployment; updating the environment setting alone does not change an already-built bundle.
+For production builds, the dashboard server uses the same normalized build value when emitting `Content-Security-Policy`: the configured API origin is included explicitly in `connect-src` alongside the existing sources. This is necessary when a staging deployment uses an `http://` API origin, because the existing `https:` source does not cover it. The CSP comes from deployment configuration, not from a browser override.
 
-An explicit browser override saved in `localStorage` under `lokiai_backend_url` still takes precedence over the deployment default. This override is browser-specific and is not deployment configuration. When no nonempty override exists, the configured deployment origin is used.
+Changing `VITE_LOKIAI_API_URL` requires a new build and deployment; updating the environment setting alone changes neither an already-built bundle nor the CSP header it serves.
+
+An explicit browser override saved in `localStorage` under `lokiai_backend_url` still takes precedence over the deployment default in `backendUrl()`. This override is browser-specific and is not deployment configuration, and it does not change the CSP. When no nonempty override exists, the configured deployment origin is used.
 
 ### Verify a deployment
 
 1. Build and deploy with the appropriate `VITE_LOKIAI_API_URL` for that environment.
 2. Open the dashboard in a fresh or incognito browser profile that has no `lokiai_backend_url` override. Do not create an override as part of this check.
-3. Sign in with browser developer tools open. Confirm that the boot-time `POST /auth/refresh` request and the sign-in requests (`POST /auth/login`, or the registration/OTP requests when used) target the intended backend origin.
-4. Repeat the check for production and confirm its requests still target `https://lokiai-uznh.onrender.com`. Staging must target its own staging backend; a browser with a previously saved override does not verify the deployment default.
+3. Inspect the `Content-Security-Policy` header on a deployed dashboard response. Its `connect-src` directive must contain the exact normalized `VITE_LOKIAI_API_URL` origin: the staging origin on staging, including its `http://` scheme when configured, and `https://lokiai-uznh.onrender.com` on production.
+4. Sign in with browser developer tools open. Confirm that the boot-time `POST /auth/refresh` request and the sign-in requests (`POST /auth/login`, or the registration/OTP requests when used) target the intended backend origin.
+5. Repeat the response-header and fresh-browser sign-in checks for both staging and production. Staging must target its own staging backend, and production must still target `https://lokiai-uznh.onrender.com`. A browser with a previously saved override does not verify the deployment default.
 
 ## Scripts
 

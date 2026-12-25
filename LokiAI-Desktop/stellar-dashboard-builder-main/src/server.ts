@@ -2,6 +2,7 @@ import "./lib/error-capture";
 
 import process from "node:process";
 
+import { getConfiguredApiOrigin } from "./lib/config.server";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 
@@ -56,7 +57,7 @@ function withSecurityHeaders(response: Response): Response {
   response.headers.set("X-XSS-Protection", "1; mode=block");
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   if (import.meta.env.PROD) {
-    response.headers.set("Content-Security-Policy", CSP_HEADER_VALUE);
+    response.headers.set("Content-Security-Policy", getCspHeaderValue());
   }
   return response;
 }
@@ -72,16 +73,22 @@ function withSecurityHeaders(response: Response): Response {
 // but never tested an actual production build (npm run dev never applies
 // CSP), so the break went unnoticed until the first real Vercel deploy.
 // connect-src allows the backend API — without it every fetch() to
-// LokiAI-backend would be silently blocked by CSP, not CORS.
-const CSP_HEADER_VALUE =
-  "default-src 'self'; " +
-  "script-src 'self' 'unsafe-inline'; " +
-  "style-src 'self' 'unsafe-inline'; " +
-  "img-src 'self' data: https:; " +
-  "font-src 'self' data:; " +
-  "connect-src 'self' http://localhost:8000 https:; " +
-  "frame-src 'self' https:; " +
-  "frame-ancestors 'self'";
+// LokiAI-backend would be silently blocked by CSP, not CORS. Include the
+// same normalized build origin used by the browser client so an HTTP staging
+// API is permitted without hard-coding any deployment's hostname.
+function getCspHeaderValue(): string {
+  const configuredApiOrigin = getConfiguredApiOrigin();
+  return (
+    "default-src 'self'; " +
+    "script-src 'self' 'unsafe-inline'; " +
+    "style-src 'self' 'unsafe-inline'; " +
+    "img-src 'self' data: https:; " +
+    "font-src 'self' data:; " +
+    `connect-src 'self' http://localhost:8000 https: ${configuredApiOrigin}; ` +
+    "frame-src 'self' https:; " +
+    "frame-ancestors 'self'"
+  );
+}
 
 const BUILD_SHA_PATTERN = /^[0-9a-fA-F]{40}$/;
 const ISO_8601_PATTERN =
