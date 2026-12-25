@@ -1,5 +1,7 @@
 import "./lib/error-capture";
 
+import process from "node:process";
+
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 
@@ -81,9 +83,92 @@ const CSP_HEADER_VALUE =
   "frame-src 'self' https:; " +
   "frame-ancestors 'self'";
 
+const BUILD_SHA_PATTERN = /^[0-9a-fA-F]{40}$/;
+const ISO_8601_PATTERN =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
+const CONTROL_CHARACTERS_PATTERN = /[\u0000-\u001f\u007f]/;
+const MAX_ENVIRONMENT_LENGTH = 256;
+const MAX_BUILD_TIMESTAMP_LENGTH = 128;
+
+// Deploy environment values are deliberately read at request time. On
+// Cloudflare Workers, module-scope process.env reads can resolve before the
+// request's bindings exist. Build-time Vite stamps are only fallbacks.
+function firstDeployValue(names: string[]): string | undefined {
+  for (const name of names) {
+    const value = process.env[name]?.trim();
+    if (value) return value;
+  }
+  return undefined;
+}
+
+function validBuildTimestamp(value: string | undefined): string | undefined {
+  const timestamp = value?.trim();
+  if (
+    !timestamp ||
+    timestamp.length > MAX_BUILD_TIMESTAMP_LENGTH ||
+    !ISO_8601_PATTERN.test(timestamp) ||
+    !Number.isFinite(Date.parse(timestamp))
+  ) {
+    return undefined;
+  }
+  return timestamp;
+}
+
+function versionJson(body: Record<string, string>, status: number): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+    },
+  });
+}
+
+function runningBuildResponse(): Response {
+  const shaValue =
+    firstDeployValue([
+      "LOKIAI_BUILD_SHA",
+      "VERCEL_GIT_COMMIT_SHA",
+      "RENDER_GIT_COMMIT",
+      "GITHUB_SHA",
+    ]) ?? (import.meta.env.VITE_BUILD_COMMIT as string | undefined)?.trim();
+  const environment =
+    firstDeployValue(["SYLVIE_ENVIRONMENT"]) ??
+    (import.meta.env.VITE_BUILD_ENVIRONMENT as string | undefined)?.trim();
+  const timestampValue =
+    firstDeployValue(["LOKIAI_BUILD_TIMESTAMP"]) ??
+    (import.meta.env.VITE_BUILD_TIMESTAMP as string | undefined);
+
+  if (
+    !shaValue ||
+    !BUILD_SHA_PATTERN.test(shaValue) ||
+    !environment ||
+    environment.length > MAX_ENVIRONMENT_LENGTH ||
+    CONTROL_CHARACTERS_PATTERN.test(environment)
+  ) {
+    // Never replace missing deploy identity with "unknown", a guessed
+    // environment, or other values that could be mistaken for the live build.
+    return versionJson({ error: "Running build identity is not configured." }, 503);
+  }
+
+  const body: Record<string, string> = {
+    sha: shaValue.toLowerCase(),
+    environment,
+  };
+  const builtAt = validBuildTimestamp(timestampValue);
+  if (builtAt) body.built_at = builtAt;
+  return versionJson(body, 200);
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      // This metadata endpoint is public and must not pass through SPA/auth
+      // handling, which can otherwise turn it into a redirect or a 406.
+      if (request.method === "GET" && new URL(request.url).pathname === "/version") {
+        return withSecurityHeaders(runningBuildResponse());
+      }
+
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return withSecurityHeaders(await normalizeCatastrophicSsrResponse(response));

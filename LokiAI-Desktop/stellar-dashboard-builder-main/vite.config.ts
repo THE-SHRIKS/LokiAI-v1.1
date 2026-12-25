@@ -14,10 +14,14 @@ const isVercelDeployment = process.env.VERCEL === "1";
 // "different", never "which". Vercel exposes VERCEL_GIT_COMMIT_SHA.
 const buildCommit =
   process.env.VERCEL_GIT_COMMIT_SHA ??
+  process.env.RENDER_GIT_COMMIT ??
   process.env.GITHUB_SHA ??
   process.env.VITE_BUILD_COMMIT ??
   "unknown";
 const buildTimestamp = new Date().toISOString();
+// The registered Sylvie environment is deploy configuration, not something
+// the build may guess. An empty stamp is rejected by the /version handler.
+const buildEnvironment = process.env.SYLVIE_ENVIRONMENT ?? "";
 
 export default defineConfig({
   tanstackStart: {
@@ -40,12 +44,13 @@ export default defineConfig({
       ),
       "import.meta.env.VITE_BUILD_COMMIT": JSON.stringify(buildCommit),
       "import.meta.env.VITE_BUILD_TIMESTAMP": JSON.stringify(buildTimestamp),
+      "import.meta.env.VITE_BUILD_ENVIRONMENT": JSON.stringify(buildEnvironment),
     },
     // No source maps in the shipped production bundle — don't hand out an
     // unminified map of the app's real source to anyone who opens DevTools.
     build: {
       sourcemap: false,
-    assetsDir: isVercelDeployment ? "workspace/assets" : "assets",
+      assetsDir: isVercelDeployment ? "workspace/assets" : "assets",
     },
   },
 });

@@ -51,7 +51,77 @@ interface ClientEvent {
   detail: string;
 }
 
+type RunningBuild = {
+  sha: string;
+  environment: string;
+  built_at?: string;
+};
+
+type RunningBuildOrigin = "dashboard" | "api";
+
+type RunningBuildState = {
+  build: RunningBuild | null;
+  error: string | null;
+};
+
 const POLL_MS = 2000;
+
+// Running-build metadata is deliberately fetched without the API client: these
+// are public, metadata-only endpoints and must work without an access token.
+async function fetchRunningBuild(url: string): Promise<RunningBuild> {
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+      credentials: "omit",
+      redirect: "error",
+    });
+  } catch {
+    throw new Error("Network request failed or the response was redirected.");
+  }
+
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`);
+  }
+
+  const contentType = response.headers.get("content-type") ?? "";
+  if (!contentType.toLowerCase().includes("application/json")) {
+    throw new Error("Expected an application/json response.");
+  }
+
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch {
+    throw new Error("The response was not valid JSON.");
+  }
+
+  if (!body || typeof body !== "object") {
+    throw new Error("The response did not contain build metadata.");
+  }
+
+  const metadata = body as Record<string, unknown>;
+  const sha = metadata.sha;
+  const environment = metadata.environment;
+  const builtAt = metadata.built_at;
+  if (
+    typeof sha !== "string" ||
+    !/^[0-9a-f]{40}$/.test(sha) ||
+    typeof environment !== "string" ||
+    !environment.trim() ||
+    (builtAt !== undefined && typeof builtAt !== "string")
+  ) {
+    throw new Error("The response contained invalid build metadata.");
+  }
+
+  return {
+    sha,
+    environment,
+    ...(typeof builtAt === "string" ? { built_at: builtAt } : {}),
+  };
+}
 
 function MonitorPage() {
   const navigate = useNavigate();
@@ -66,6 +136,13 @@ function MonitorPage() {
   const [tab, setTab] = useState<"live" | "server" | "endpoints">("live");
   const clientLogRef = useRef(clientLog);
   clientLogRef.current = clientLog;
+  const [runningBuilds, setRunningBuilds] = useState<
+    Record<RunningBuildOrigin, RunningBuildState>
+  >({
+    dashboard: { build: null, error: null },
+    api: { build: null, error: null },
+  });
+  const [runningBuildsLoading, setRunningBuildsLoading] = useState(false);
 
   useEffect(() => {
     if (!getToken()) navigate({ to: "/login" });
@@ -97,6 +174,40 @@ function MonitorPage() {
     }
   }, []);
 
+  const loadRunningBuilds = useCallback(async () => {
+    setRunningBuildsLoading(true);
+    const origins: Array<[RunningBuildOrigin, string]> = [
+      ["dashboard", `${window.location.origin}/version`],
+      ["api", `${backendUrl()}/version`],
+    ];
+
+    try {
+      // Settle each origin independently: an unavailable API must not hide a
+      // valid dashboard response, and vice versa.
+      await Promise.all(
+        origins.map(async ([origin, url]) => {
+          try {
+            const build = await fetchRunningBuild(url);
+            setRunningBuilds((current) => ({
+              ...current,
+              [origin]: { build, error: null },
+            }));
+          } catch (buildError) {
+            setRunningBuilds((current) => ({
+              ...current,
+              [origin]: {
+                build: null,
+                error: buildError instanceof Error ? buildError.message : String(buildError),
+              },
+            }));
+          }
+        }),
+      );
+    } finally {
+      setRunningBuildsLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     if (accessDenied) return; // Do not re-subscribe after access is denied.
     fetchStatus();
@@ -104,6 +215,12 @@ function MonitorPage() {
     pollRef.current = t;
     return () => { clearInterval(t); pollRef.current = null; };
   }, [fetchStatus, accessDenied]);
+
+  // Public build verification is independent of operator-only monitor access.
+  // It runs once on entry and on demand, never on the two-second status poll.
+  useEffect(() => {
+    void loadRunningBuilds();
+  }, [loadRunningBuilds]);
 
   // Intercept clicks globally to log them
   useEffect(() => {
@@ -204,6 +321,43 @@ function MonitorPage() {
         </div>
       )}
 
+      {/* Public running-build verification remains useful to operators even
+          when the restricted monitor-status endpoints are unavailable. */}
+      <section className="border-b border-border bg-panel px-3 py-3" aria-labelledby="running-build-heading">
+        <div className="mb-3 flex items-center gap-2">
+          <Server className="h-3.5 w-3.5 text-olive-bright" />
+          <div>
+            <h2 id="running-build-heading" className="text-xs font-medium">
+              Running build
+            </h2>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
+              Public metadata from each origin, fetched without authentication.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => { void loadRunningBuilds(); }}
+            disabled={runningBuildsLoading}
+            className="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded border border-border bg-background px-2 py-1 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
+          >
+            <RefreshCw className={cn("h-3 w-3", runningBuildsLoading && "animate-spin")} />
+            {runningBuildsLoading ? "Checking…" : "Refresh builds"}
+          </button>
+        </div>
+        <div className="grid gap-px overflow-hidden rounded border border-border bg-border md:grid-cols-2">
+          <RunningBuildColumn
+            label="Dashboard"
+            state={runningBuilds.dashboard}
+            loading={runningBuildsLoading}
+          />
+          <RunningBuildColumn
+            label="API"
+            state={runningBuilds.api}
+            loading={runningBuildsLoading}
+          />
+        </div>
+      </section>
+
       {/* Stat cards */}
       {status && (
         <div className="grid grid-cols-2 gap-px border-b border-border bg-border md:grid-cols-5">
@@ -296,6 +450,59 @@ function MonitorPage() {
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+function RunningBuildColumn({
+  label,
+  state,
+  loading,
+}: {
+  label: string;
+  state: RunningBuildState;
+  loading: boolean;
+}) {
+  const build = state.build;
+  return (
+    <div className="min-w-0 bg-panel px-3 py-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] font-medium text-foreground">{label}</span>
+        <span className="font-mono text-[10px] text-muted-foreground">GET /version</span>
+      </div>
+
+      {state.error ? (
+        <p className="mt-2 text-[11px] text-destructive">
+          Could not load build metadata: {state.error}
+        </p>
+      ) : build ? (
+        <dl className="mt-2 space-y-2">
+          <div>
+            <dt className="text-[10px] uppercase tracking-wider text-muted-foreground">Commit</dt>
+            <dd className="mt-0.5 select-all break-all font-mono text-[11px] leading-4 text-foreground">
+              {build.sha}
+            </dd>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="min-w-0">
+              <dt className="text-[10px] uppercase tracking-wider text-muted-foreground">Environment</dt>
+              <dd className="mt-0.5 break-words font-mono text-[11px] text-foreground">
+                {build.environment}
+              </dd>
+            </div>
+            <div className="min-w-0">
+              <dt className="text-[10px] uppercase tracking-wider text-muted-foreground">Built at</dt>
+              <dd className="mt-0.5 break-words font-mono text-[11px] text-foreground">
+                {build.built_at ?? "Not supplied"}
+              </dd>
+            </div>
+          </div>
+        </dl>
+      ) : (
+        <p className="mt-2 text-[11px] text-muted-foreground">
+          {loading ? "Checking public metadata…" : "Not checked yet."}
+        </p>
+      )}
     </div>
   );
 }

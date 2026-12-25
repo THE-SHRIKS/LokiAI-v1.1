@@ -29,6 +29,8 @@ import httpx
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
+from runtime_metadata import install_runtime_metadata
+
 
 TELEMETRY_PATH = "/api/ingest/telemetry"
 TELEMETRY_AUDIENCE = "sylvie.telemetry.v1"
@@ -460,6 +462,7 @@ class SylvieTelemetryMiddleware:
 
 def install_sylvie_telemetry(app: Any, sender: Any = None) -> Any:
     """Install one middleware instance and retain its sender on app state."""
+    install_runtime_metadata(app)
     if getattr(app.state, "sylvie_telemetry_installed", False):
         return getattr(app.state, "sylvie_telemetry_sender", None)
 
