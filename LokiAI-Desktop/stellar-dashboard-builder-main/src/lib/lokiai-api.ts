@@ -1,17 +1,32 @@
 // LokiAI backend client — every call hits the real FastAPI backend.
 // No mock data anywhere: if the backend is unreachable the UI must say so.
 
-// This project runs against the real production backend always — there is no
-// local backend in this workflow, so a "point at :8000" dev fallback just
-// produces "Backend unreachable" for anyone opening the local dashboard.
-const DEFAULT_BACKEND = "https://lokiai-uznh.onrender.com";
+// Each deployment supplies its public API origin through VITE_LOKIAI_API_URL.
+// The production URL remains the compatibility fallback for local and
+// production builds; vite.config.ts requires deployed preview/staging builds
+// to provide their own origin so a fresh browser cannot silently use production.
+const PRODUCTION_BACKEND = "https://lokiai-uznh.onrender.com";
+
+function normalizeBackendUrl(url: string): string {
+  return url.trim().replace(/\/+$/, "");
+}
+
+const DEFAULT_BACKEND =
+  normalizeBackendUrl(
+    (import.meta.env.VITE_LOKIAI_API_URL as string | undefined) ?? "",
+  ) || PRODUCTION_BACKEND;
 
 export function backendUrl(): string {
-  return localStorage.getItem("lokiai_backend_url") ?? DEFAULT_BACKEND;
+  // An explicit, nonempty browser override still wins for development and
+  // diagnostics. Otherwise every API call uses this deployment's build config.
+  const override = normalizeBackendUrl(
+    localStorage.getItem("lokiai_backend_url") ?? "",
+  );
+  return override || DEFAULT_BACKEND;
 }
 
 export function setBackendUrl(url: string) {
-  localStorage.setItem("lokiai_backend_url", url.replace(/\/$/, ""));
+  localStorage.setItem("lokiai_backend_url", normalizeBackendUrl(url));
 }
 
 // Access token lives in a plain JS variable, not localStorage/sessionStorage —
