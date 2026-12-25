@@ -3,7 +3,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Streamin
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from jose import JWTError
 from typing import Optional, List, Any, Dict, NamedTuple
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, field_validator
 from datetime import datetime, timezone, timedelta
 import asyncio
 import html
@@ -2216,8 +2216,15 @@ class DevicePairRequest(BaseModel):
     phone_model: str
     cpu_arch: str
     ram_mb: int
-    storage_free_gb: float
+    storage_free_gb: Optional[float] = None
     android_version: str
+
+    @field_validator("storage_free_gb", mode="before")
+    @classmethod
+    def _normalise_storage(cls, value):
+        # Phones report free storage as a number or a numeric string.
+        text = str(value).strip() if value is not None else ""
+        return int(text) if text.isdigit() else None
 
 
 def _websocket_url(request: Request, device_id: str, device_token: Optional[str] = None) -> str:
