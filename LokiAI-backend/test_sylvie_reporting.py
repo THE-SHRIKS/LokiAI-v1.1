@@ -709,6 +709,7 @@ def test_ingest_has_exact_body_and_valid_single_use_envelope(
     assert view["status"] == "received"
     assert view["clarification"] is None
     assert view["replies"] == []
+    assert view["messages"] == []
     assert view["createdAt"]
 
     row = harness.database.only_report()
@@ -769,6 +770,102 @@ def test_status_get_hashes_empty_body_and_returns_sylvie_question_verbatim(
         route=f"/receipts/{receipt_id}",
     )
     assert context["body_hash"] == hashlib.sha256(b"").hexdigest()
+
+
+def test_refresh_view_returns_receipt_messages_oldest_first(
+    harness: RouterHarness,
+) -> None:
+    view = submit_report(harness)
+    receipt_id = harness.database.only_report()["receipt_id"]
+    earlier = {
+        "id": "message-001",
+        "kind": "answer",
+        "text": "We reproduced the deployment stall and are preparing a fix.",
+        "sent_at": "2026-08-07T12:45:00Z",
+    }
+    later = {
+        "id": "message-002",
+        "kind": "answer",
+        "text": "The fix is now being verified on staging.",
+        "sent_at": "2026-08-07T13:15:00Z",
+    }
+    harness.transport.receipt_response = (
+        200,
+        {
+            "status": "in_progress",
+            "clarification": None,
+            # Deliberately newest first: the report view must sort oldest first.
+            "messages": [later, earlier],
+        },
+    )
+
+    response = harness.http.get(f"/api/sylvie/reports/{view['id']}")
+    assert response.status_code == 200, response.text
+    refreshed = response.json()
+    assert refreshed["status"] == "in_progress"
+    assert refreshed["messages"] == [earlier, later]
+
+    call = harness.transport.calls[-1]
+    assert call.method == "GET"
+    assert call.url == f"{CONTROL_ORIGIN}/api/receipts/{receipt_id}"
+    assert call.body == b""
+    assert_common_context(call, route=f"/receipts/{receipt_id}")
+
+
+@pytest.mark.parametrize(
+    "receipt_payload",
+    [
+        pytest.param(
+            {"status": "received", "clarification": None},
+            id="omitted",
+        ),
+        pytest.param(
+            {"status": "received", "clarification": None, "messages": []},
+            id="empty",
+        ),
+        pytest.param(
+            {"status": "received", "clarification": None, "messages": None},
+            id="null",
+        ),
+    ],
+)
+def test_refresh_view_defaults_absent_receipt_messages_to_an_empty_list(
+    harness: RouterHarness,
+    receipt_payload: dict[str, Any],
+) -> None:
+    view = submit_report(harness)
+    harness.transport.receipt_response = (200, receipt_payload)
+
+    response = harness.http.get(f"/api/sylvie/reports/{view['id']}")
+    assert response.status_code == 200, response.text
+    assert response.json()["messages"] == []
+
+
+def test_refresh_view_keeps_team_messages_on_a_resolved_report(
+    harness: RouterHarness,
+) -> None:
+    view = submit_report(harness)
+    message = {
+        "id": "message-resolved-001",
+        "kind": "answer",
+        "text": "The deployment fix has been verified and this report is resolved.",
+        "sent_at": "2026-08-07T14:05:00Z",
+    }
+    harness.transport.receipt_response = (
+        200,
+        {
+            "status": "resolved",
+            "clarification": None,
+            "messages": [message],
+        },
+    )
+
+    response = harness.http.get(f"/api/sylvie/reports/{view['id']}")
+    assert response.status_code == 200, response.text
+    refreshed = response.json()
+    assert refreshed["status"] == "resolved"
+    assert refreshed["clarification"] is None
+    assert refreshed["messages"] == [message]
 
 
 def test_every_request_uses_a_fresh_nonce_and_signature(
