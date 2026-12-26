@@ -167,13 +167,75 @@ function runningBuildResponse(): Response {
   return versionJson(body, 200);
 }
 
+const SYLVIE_OWNERSHIP_PATH = "/.well-known/sylvie-verification";
+
+function sylvieOwnershipResponse(pathname: string): Response | undefined {
+  if (
+    pathname !== SYLVIE_OWNERSHIP_PATH &&
+    !pathname.startsWith(`${SYLVIE_OWNERSHIP_PATH}/`)
+  ) {
+    return undefined;
+  }
+
+  const notFound = () =>
+    new Response("Not Found", {
+      status: 404,
+      headers: {
+        "content-type": "text/plain; charset=utf-8",
+        "cache-control": "no-store",
+      },
+    });
+
+  // URL.pathname retains percent escapes, so decode exactly one segment here.
+  // Missing values, extra segments, and malformed escapes all receive the same
+  // fixed response rather than reflecting untrusted path input.
+  const encodedChallenge = pathname.slice(SYLVIE_OWNERSHIP_PATH.length + 1);
+  if (!encodedChallenge || encodedChallenge.includes("/")) return notFound();
+
+  let challenge: string;
+  try {
+    challenge = decodeURIComponent(encodedChallenge);
+  } catch {
+    return notFound();
+  }
+
+  // An encoded slash would make the decoded value span multiple path segments.
+  if (!challenge || challenge.includes("/")) return notFound();
+
+  // Read deploy configuration at request time, matching the backend's
+  // comma-splitting, trimming, and empty-entry behavior.
+  const challenges = new Set(
+    (process.env.SYLVIE_OWNERSHIP_CHALLENGES ?? "")
+      .split(",")
+      .map((item) => item.trim())
+      .filter((item) => item.length > 0),
+  );
+  if (!challenges.has(challenge)) return notFound();
+
+  return new Response(challenge, {
+    status: 200,
+    headers: {
+      "content-type": "text/plain; charset=utf-8",
+      "cache-control": "no-store",
+    },
+  });
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
-      // This metadata endpoint is public and must not pass through SPA/auth
-      // handling, which can otherwise turn it into a redirect or a 406.
-      if (request.method === "GET" && new URL(request.url).pathname === "/version") {
-        return withSecurityHeaders(runningBuildResponse());
+      const pathname = new URL(request.url).pathname;
+      if (request.method === "GET") {
+        // Public metadata and ownership endpoints must not pass through SPA/auth
+        // handling, which can otherwise turn them into redirects or a 406.
+        if (pathname === "/version") {
+          return withSecurityHeaders(runningBuildResponse());
+        }
+
+        const ownershipResponse = sylvieOwnershipResponse(pathname);
+        if (ownershipResponse) {
+          return withSecurityHeaders(ownershipResponse);
+        }
       }
 
       const handler = await getServerEntry();
