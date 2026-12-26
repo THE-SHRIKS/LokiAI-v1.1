@@ -549,6 +549,13 @@ class ReportReplyView(BaseModel):
     answeredAt: str
 
 
+class ReportMessageView(BaseModel):
+    id: str
+    kind: str = "answer"
+    text: str
+    sent_at: str
+
+
 class ReportView(BaseModel):
     id: str
     requestKind: str
@@ -559,6 +566,7 @@ class ReportView(BaseModel):
     clarification: Optional[ClarificationView]
     replies: List[ReportReplyView]
     createdAt: str
+    messages: List[ReportMessageView] = Field(default_factory=list)
 
 
 class ReportingRepository(Protocol):
@@ -979,6 +987,7 @@ def _report_view(
     row: Mapping[str, Any],
     replies: Sequence[Mapping[str, Any]],
     clarification: Optional[ClarificationView] = None,
+    messages: Sequence[ReportMessageView] = (),
 ) -> ReportView:
     reply_views = [
         ReportReplyView(
@@ -1001,6 +1010,7 @@ def _report_view(
         clarification=clarification,
         replies=reply_views,
         createdAt=_iso_timestamp(row.get("created_at")),
+        messages=list(messages),
     )
 
 
@@ -1022,13 +1032,48 @@ def _parse_ingest_response(
 
 def _parse_receipt_response(
     payload: Mapping[str, Any]
-) -> Tuple[str, Optional[ClarificationView]]:
+) -> Tuple[str, Optional[ClarificationView], List[ReportMessageView]]:
     status = payload.get("status")
     if not isinstance(status, str) or status not in RECEIPT_STATUSES:
         raise SylvieUpstreamError("SylvieAI returned an invalid receipt status.")
+
+    raw_messages = payload.get("messages")
+    messages: List[ReportMessageView] = []
+    if raw_messages is not None:
+        if isinstance(raw_messages, (str, bytes, bytearray)) or not isinstance(
+            raw_messages, Sequence
+        ):
+            raise SylvieUpstreamError("SylvieAI returned invalid receipt messages.")
+        for raw_message in raw_messages:
+            if not isinstance(raw_message, Mapping):
+                raise SylvieUpstreamError("SylvieAI returned an invalid receipt message.")
+            message_id = raw_message.get("id")
+            kind = raw_message.get("kind")
+            text = raw_message.get("text")
+            sent_at = raw_message.get("sent_at")
+            if (
+                not isinstance(message_id, str)
+                or not message_id
+                or kind != "answer"
+                or not isinstance(text, str)
+                or not isinstance(sent_at, str)
+                or not sent_at
+            ):
+                raise SylvieUpstreamError("SylvieAI returned an incomplete receipt message.")
+            messages.append(
+                ReportMessageView(
+                    id=message_id,
+                    kind=kind,
+                    text=text,
+                    sent_at=sent_at,
+                )
+            )
+    # Sorting is stable, so messages with equal timestamps keep receipt order.
+    messages = sorted(messages, key=lambda message: message.sent_at)
+
     raw_clarification = payload.get("clarification")
     if raw_clarification is None:
-        return status, None
+        return status, None, messages
     if not isinstance(raw_clarification, Mapping):
         raise SylvieUpstreamError("SylvieAI returned an invalid clarification.")
     clarification_id = raw_clarification.get("id")
@@ -1042,11 +1087,12 @@ def _parse_receipt_response(
         or not asked_at
     ):
         raise SylvieUpstreamError("SylvieAI returned an incomplete clarification.")
-    return status, ClarificationView(
+    clarification_view = ClarificationView(
         id=clarification_id,
         question=question,
         asked_at=asked_at,
     )
+    return status, clarification_view, messages
 
 
 def _http_error_for_sylvie(error: SylvieIntakeError) -> HTTPException:
@@ -1108,7 +1154,7 @@ def create_reporting_router(
             identity=_stored_identity(row),
             receipt_id=str(row["receipt_id"]),
         )
-        status, clarification = _parse_receipt_response(receipt)
+        status, clarification, messages = _parse_receipt_response(receipt)
         updated = await _store_call(
             store,
             "update_receipt",
@@ -1125,7 +1171,7 @@ def create_reporting_router(
             clarification.id if clarification is not None else None
         )
         replies = await replies_for(store, merged)
-        return _report_view(merged, replies, clarification)
+        return _report_view(merged, replies, clarification, messages)
 
     router = APIRouter(tags=["SylvieAI reporting"])
 
@@ -1288,7 +1334,7 @@ def create_reporting_router(
                 identity=_stored_identity(row),
                 receipt_id=str(row["receipt_id"]),
             )
-            status, clarification = _parse_receipt_response(receipt)
+            status, clarification, _ = _parse_receipt_response(receipt)
             updated = await _store_call(
                 store,
                 "update_receipt",
@@ -1358,6 +1404,7 @@ __all__ = [
     "IntakeTransportResponse",
     "PostgresReportingRepository",
     "ReportCreateRequest",
+    "ReportMessageView",
     "ReportReplyView",
     "ReportView",
     "ReportingRepository",

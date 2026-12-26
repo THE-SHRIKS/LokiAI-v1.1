@@ -41,6 +41,13 @@ export interface ReportReply {
   answeredAt: string;
 }
 
+export interface ReportTeamMessage {
+  id: string;
+  kind: "answer";
+  text: string;
+  sent_at: string;
+}
+
 export interface ReportView {
   id: string;
   requestKind: ReportRequestKind;
@@ -50,6 +57,7 @@ export interface ReportView {
   status: string;
   clarification: ReportClarification | null;
   replies: ReportReply[];
+  messages?: ReportTeamMessage[];
   createdAt: string;
 }
 
@@ -372,6 +380,25 @@ function SylvieQuestion({ question, askedAt }: { question: string; askedAt: stri
   );
 }
 
+function SylvieTeamMessage({ message }: { message: ReportTeamMessage }) {
+  return (
+    <div className="rounded-md border border-olive/25 bg-olive/5 px-3 py-2.5">
+      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] uppercase tracking-wider text-olive-glow">
+        <span>SylvieAI team</span>
+        <time
+          dateTime={message.sent_at}
+          className="normal-case tracking-normal text-muted-foreground"
+        >
+          {formatTimestamp(message.sent_at)}
+        </time>
+      </div>
+      <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">
+        {message.text}
+      </p>
+    </div>
+  );
+}
+
 function FeedbackPage() {
   const navigate = useNavigate();
   const [category, setCategory] = useState<Category>("Bug Report");
@@ -439,9 +466,8 @@ function FeedbackPage() {
       requestInFlight = true;
       if (!disposed) setSyncingReport(true);
       try {
-        const refreshed = await reportingApi<ReportView>(
-          `/api/sylvie/reports/${encodeURIComponent(selectedReportId)}`,
-        );
+        const reportPath = `/api/sylvie/reports/${encodeURIComponent(selectedReportId)}`;
+        const refreshed = await reportingApi<ReportView>(reportPath);
         if (disposed) return;
         setReports((current) => mergeReport(current, refreshed));
         setSyncError("");
@@ -570,8 +596,8 @@ function FeedbackPage() {
           <div className="mb-6 max-w-2xl">
             <h1 className="mb-1 text-sm font-medium text-foreground">Report a problem</h1>
             <p className="text-xs leading-relaxed text-muted-foreground">
-              Your report goes to the SylvieAI team. Their follow-up questions appear in the
-              same thread, where you can answer without leaving LokiAI.
+              Your report goes to the SylvieAI team. Their replies and follow-up questions appear
+              in the same thread, where you can answer questions without leaving LokiAI.
             </p>
           </div>
 
@@ -804,8 +830,8 @@ function FeedbackPage() {
                   </div>
                 ) : reports.length === 0 && !loadError ? (
                   <p className="px-3 py-5 text-xs leading-relaxed text-muted-foreground">
-                    No reports yet. Submitted reports and their SylvieAI follow-ups will stay
-                    available here.
+                    No reports yet. Submitted reports and their SylvieAI replies and questions will
+                    stay available here.
                   </p>
                 ) : (
                   <div className="max-h-80 overflow-y-auto p-1.5">
@@ -903,6 +929,13 @@ function FeedbackPage() {
                       </div>
                     ))}
 
+                    {(selectedReport.messages ?? []).map((teamMessage) => (
+                      <SylvieTeamMessage
+                        key={teamMessage.id}
+                        message={teamMessage}
+                      />
+                    ))}
+
                     {currentClarification && !currentReply && (
                       <div className="space-y-3">
                         <SylvieQuestion
@@ -966,12 +999,14 @@ function FeedbackPage() {
                       </div>
                     )}
 
-                    {!currentClarification && selectedReport.replies.length === 0 && (
-                      <div className="rounded border border-border bg-background/50 px-3 py-4 text-center text-xs leading-relaxed text-muted-foreground">
-                        No follow-up question from SylvieAI yet. This thread refreshes
-                        automatically when the team responds.
-                      </div>
-                    )}
+                    {!currentClarification &&
+                      selectedReport.replies.length === 0 &&
+                      (selectedReport.messages ?? []).length === 0 && (
+                        <div className="rounded border border-border bg-background/50 px-3 py-4 text-center text-xs leading-relaxed text-muted-foreground">
+                          No team replies or follow-up questions from SylvieAI yet. This thread
+                          refreshes automatically when the team responds.
+                        </div>
+                      )}
                   </div>
                 </>
               ) : (
@@ -985,8 +1020,8 @@ function FeedbackPage() {
                     </p>
                     <p className="mx-auto mt-1 max-w-xs text-xs leading-relaxed text-muted-foreground">
                       {reports.length > 0
-                        ? "Choose one of your reports to read team questions and send answers."
-                        : "Submit the form and return here for the team’s actual follow-up questions."}
+                        ? "Choose one of your reports to read team replies and answer follow-up questions."
+                        : "Submit the form and return here for the team’s replies and follow-up questions."}
                     </p>
                   </div>
                 </div>
