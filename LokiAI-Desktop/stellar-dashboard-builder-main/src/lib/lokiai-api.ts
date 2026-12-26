@@ -137,6 +137,27 @@ async function doFetch(path: string, headers: Record<string, string>, init: Requ
   }
 }
 
+/**
+ * Best-effort signed page-session attestation for the authenticated dashboard.
+ * This deliberately bypasses request(): a 401 here must not refresh the token,
+ * log the user out, or redirect an otherwise healthy page. The backend derives
+ * every claim from the bearer credential; the browser supplies no claims.
+ */
+export async function attestDashboardPageSession(): Promise<void> {
+  try {
+    const token = getToken();
+    if (!token) return;
+    await doFetch(
+      "/sylvie/page-session/dashboard",
+      { Authorization: `Bearer ${token}` },
+      { method: "POST" },
+    );
+  } catch {
+    // Missing configuration, upstream failures and network errors are all
+    // optional-integration outcomes: never surface them to the dashboard.
+  }
+}
+
 async function request<T>(
   path: string,
   init: RequestInit = {},

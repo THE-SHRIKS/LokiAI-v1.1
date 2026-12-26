@@ -31,6 +31,26 @@ See [`.env.example`](.env.example) for the full list. In short:
 
 Hugging Face Hub search/CDN calls are unauthenticated and need no API key.
 
+### Optional SylvieAI dashboard page-session attestation
+
+When configured, opening the signed-in dashboard triggers the fixed, authenticated `POST /sylvie/page-session/dashboard` endpoint. It returns immediately; the backend then signs the server-derived page context for `/` and verifies it with SylvieAI in a background task. Verification is limited to at most one attempt every five minutes per authenticated user.
+
+The integration uses these server-only environment settings:
+
+| Variable | Purpose |
+|---|---|
+| `SYLVIE_CONTROL_ORIGIN` | SylvieAI origin used for page-session verification |
+| `SYLVIE_WORKSPACE_ID` | SylvieAI workspace containing the product |
+| `SYLVIE_APP_ORIGIN` | Exact registered origin that serves the dashboard pages |
+| `SYLVIE_PRODUCT_ID` | SylvieAI product identifier |
+| `SYLVIE_ENVIRONMENT_ID` | SylvieAI environment identifier |
+| `SYLVIE_ATTESTATION_KEY_ID` | Key id (`kid`) for the separate page-session attestation key |
+| `SYLVIE_ATTESTATION_PRIVATE_KEY_PEM` | Server-only Ed25519 PKCS#8 PEM attestation private key |
+
+For this integration, the backend derives a separate identity-hash key from `JWT_SECRET_KEY` using `HMAC-SHA-256(key=JWT_SECRET_KEY, message="sylvie-page-session-v1")`. That derived digest, never the raw JWT signing secret, keys the HMAC-SHA-256 hashes of the authenticated user id and session id. This domain separation requires no additional environment variable. The derived key is not the attestation signing key: only `SYLVIE_ATTESTATION_PRIVATE_KEY_PEM` signs the page-session context.
+
+All required settings must be present and valid before anything is signed or sent. Incomplete or invalid configuration makes the endpoint a quiet no-op, and unsetting the attestation configuration is the operational kill switch. Keep the private key out of browser code, browser-exposed build variables, and the repository; neither a key nor a raw session token is sent to browser code. Upstream rejection, timeouts, malformed responses, and network failures are fail-open and never block or break the dashboard.
+
 ## API overview
 
 | Area | Endpoints |
