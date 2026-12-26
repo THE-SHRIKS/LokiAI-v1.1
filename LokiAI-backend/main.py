@@ -3076,11 +3076,15 @@ def estimate_peak_memory_mb(adapter: Dict[str, Any], size_mb: Optional[float],
     }
 
 
+# Binary unit shared by the model size calculations.
+_MIB = 1024 * 1024
+
+
 def device_artifact_size_budget_mb(device: Optional[dict]) -> float:
     """Upper bound for download size, separate from runtime peak memory."""
     ram_mb = float((device or {}).get("ram_mb") or 4096)
     storage_free_gb = (device or {}).get("storage_free_gb")
-    storage_mb = float(storage_free_gb) * 1024 if storage_free_gb else ram_mb * 2
+    storage_mb = float(storage_free_gb) * _MIB if storage_free_gb else ram_mb * 2
     # Keep space for ten deployed-model metadata records and temporary .part
     # downloads; runtime safety is checked separately by estimate_peak_memory_mb.
     return max(256.0, min(storage_mb * 0.5, ram_mb * 0.85))
@@ -4000,7 +4004,7 @@ async def search_deployable_models(
                 return None
         if not cl:
             return None
-        size_mb = int(cl) / (1024 * 1024)
+        size_mb = int(cl) / _MIB
         _hf_cache_put(cache_key, size_mb)
         return (m, fname, size_mb)
 
@@ -4706,7 +4710,7 @@ async def _resolve_explicit_repo(client: httpx.AsyncClient, repo_id: str,
                 client, f"https://huggingface.co/{repo_id}/resolve/main/{fname}")
             cl = head.headers.get("content-length")
             if cl:
-                size_mb = int(cl) / (1024 * 1024)
+                size_mb = int(cl) / _MIB
                 _hf_cache_put(cache_sz_key, size_mb)
                 sized.append((fname, size_mb))
         except httpx.HTTPError:
@@ -7297,7 +7301,7 @@ async def resolve_model_file(hf_model_id: str, max_size_mb: float, ext: str = ".
             head = await _hf_head(client, f"https://huggingface.co/{hf_model_id}/resolve/main/{fname}")
             cl = head.headers.get("content-length")
             if cl:
-                sized.append((fname, int(cl) / (1024 * 1024)))
+                sized.append((fname, int(cl) / _MIB))
 
         if ext == ".gguf":
             too_small = [(f, s) for f, s in sized if s < MIN_CHAT_MODEL_MB]
@@ -7641,7 +7645,7 @@ async def create_deployment(req: DeploymentRequest, request: Request, user_id: s
                 head = await _hf_head(client, size_probe_url)
                 cl = head.headers.get("content-length")
                 if cl:
-                    resolved_size_mb = int(cl) / (1024 * 1024)
+                    resolved_size_mb = int(cl) / _MIB
         except httpx.HTTPError:
             resolved_size_mb = None
     if req.model_url and resolved_size_mb is None:
