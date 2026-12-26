@@ -71,6 +71,12 @@
       }
     },
     {
+      "source": "/.well-known/sylvie-verification/(.*)",
+      "destination": {
+        "service": "workspace"
+      }
+    },
+    {
       "source": "/",
       "destination": {
         "service": "marketing"
