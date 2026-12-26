@@ -6164,6 +6164,9 @@ async def _assistant_turn(pool, req: "ChatRequest", user_id: str,
 
     # ── Step 2: intent extraction — single fast call, exception fallback ─
     async def classify_intent(model_id: str):
+        # Model-based classification follows the deployment's router setting.
+        if not os.getenv("NIM_ROUTER_MODEL"):
+            return None
         resp = await openai_client.chat.completions.create(
             model=model_id,
             messages=[{"role": "system", "content": _intent_system_prompt()},
@@ -6206,14 +6209,15 @@ async def _assistant_turn(pool, req: "ChatRequest", user_id: str,
         plan, explicit_model = [], direct_repo
     else:
         try:
-            plan, explicit_model = await classify_intent(NIM_INTENT_MODEL)
+            intent = await classify_intent(NIM_INTENT_MODEL)
         except Exception as e:
             if NIM_ROUTER_MODEL == NIM_INTENT_MODEL:
                 raise _classify_provider_error(e)
             try:
-                plan, explicit_model = await classify_intent(NIM_ROUTER_MODEL)
+                intent = await classify_intent(NIM_ROUTER_MODEL)
             except Exception as e2:
                 raise _classify_provider_error(e2)
+        plan, explicit_model = intent
 
     # The intent model returning an empty plan is not proof the user was making
     # small talk. "small chat models" came back empty, fell through to the
