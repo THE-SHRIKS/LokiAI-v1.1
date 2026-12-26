@@ -10,6 +10,7 @@ import {
   getToken,
   getDevices,
   getMe,
+  attestDashboardPageSession,
   assistantChat,
   waitForRun,
   createDeployment,
@@ -197,6 +198,13 @@ function Index() {
         setSessionsLoaded(true);
       });
   }, []);
+
+  // The optional attestation uses only the backend-confirmed identity. Its
+  // result never participates in rendering or any dashboard workflow.
+  useEffect(() => {
+    if (!me?.id) return;
+    void attestDashboardPageSession();
+  }, [me?.id]);
 
   // Persist sessions whenever they change, but only after the user is known.
   // saveSessions is cheap (JSON.stringify of at most 50 entries) so no debounce
