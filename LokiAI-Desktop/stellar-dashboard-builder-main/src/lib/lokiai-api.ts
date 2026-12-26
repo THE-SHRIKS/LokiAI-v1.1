@@ -432,23 +432,37 @@ export interface ConversationTurn {
   content: string;
 }
 
+export interface ChatOptions {
+  conversationId?: string;
+  idempotencyKey?: string;
+}
+
+/** Request body for a chat turn. Optional fields are sent only when set. */
+function chatPayload(
+  deviceId: string,
+  message: string,
+  history?: ConversationTurn[],
+  options: ChatOptions = {},
+) {
+  const { conversationId, idempotencyKey } = options;
+  return {
+    device_id: deviceId,
+    message,
+    ...(history?.length ? { conversation_history: history } : {}),
+    ...(conversationId ? { conversation_id: conversationId } : {}),
+    ...(idempotencyKey ? { idempotency_key: idempotencyKey } : {}),
+  };
+}
+
 export async function assistantChat(
   deviceId: string,
   message: string,
   conversationHistory?: ConversationTurn[],
-  options?: { conversationId?: string; idempotencyKey?: string },
+  options?: ChatOptions,
 ) {
   return request<AssistantReply>("/assistant/chat", {
     method: "POST",
-    body: JSON.stringify({
-      device_id: deviceId,
-      message,
-      ...(conversationHistory?.length ? { conversation_history: conversationHistory } : {}),
-      ...(options?.conversationId ? { conversation_id: options.conversationId } : {}),
-      // A stable key per submission means a network retry returns the original
-      // run instead of sending the message twice.
-      idempotency_key: options?.idempotencyKey ?? crypto.randomUUID(),
-    }),
+    body: JSON.stringify(chatPayload(deviceId, message, conversationHistory, options)),
   });
 }
 
